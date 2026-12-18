@@ -1,0 +1,6 @@
+{
+  "name": "हल्बा महोत्सव",
+  "description": "हल्बा युवा शक्ति महोत्सव 2026 के खेल पुरस्कार प्रदाता, भुगतान स्थिति और रिक्त पुरस्कार प्रबंधन ऐप।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

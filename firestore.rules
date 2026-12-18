@@ -1,0 +1,171 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOrganizerProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.displayName is string &&
+             data.displayName.size() <= 100 &&
+             data.seeded is bool;
+    }
+
+    function isValidPrize(data) {
+      return data.serialNo is int &&
+             data.serialNo >= 0 &&
+             data.serialNo <= 500 &&
+             data.category is string &&
+             data.category in ['FIRST', 'SECOND', 'THIRD', 'HALF_MARATHON'] &&
+             data.sportName is string &&
+             data.sportName.size() >= 1 &&
+             data.sportName.size() <= 120 &&
+             data.prizeAmount is int &&
+             data.prizeAmount >= 0 &&
+             data.prizeAmount <= 10000000 &&
+             data.sponsorName is string &&
+             data.sponsorName.size() <= 160 &&
+             data.dedicationNote is string &&
+             data.dedicationNote.size() <= 240 &&
+             data.paidAmount is int &&
+             data.paidAmount >= 0 &&
+             data.paidAmount <= 10000000 &&
+             data.paymentStatus is string &&
+             data.paymentStatus in ['VACANT', 'PENDING', 'CONFIRMED', 'PAID', 'PARTIAL'] &&
+             data.notes is string &&
+             data.notes.size() <= 300 &&
+             data.sortOrder is int &&
+             data.sortOrder >= 0 &&
+             data.sortOrder <= 10000;
+    }
+
+    // Organizer profile document (tracks initial seed state per authenticated user)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'seeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'seeded', 'createdAt', 'updatedAt']) &&
+                       isValidOrganizerProfile(incoming(), userId) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidOrganizerProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'seeded', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User-scoped sports prizes subcollection
+      match /prizes/{prizeId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(prizeId) && isOwner(userId);
+
+        allow create: if isValidId(prizeId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'serialNo',
+                           'category',
+                           'sportName',
+                           'prizeAmount',
+                           'sponsorName',
+                           'dedicationNote',
+                           'paidAmount',
+                           'paymentStatus',
+                           'notes',
+                           'sortOrder',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'serialNo',
+                           'category',
+                           'sportName',
+                           'prizeAmount',
+                           'sponsorName',
+                           'dedicationNote',
+                           'paidAmount',
+                           'paymentStatus',
+                           'notes',
+                           'sortOrder',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         isValidPrize(incoming()) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time;
+
+        allow update: if isValidId(prizeId) &&
+                         isOwner(userId) &&
+                         isValidPrize(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         (
+                           // Action 1: Assign/update sponsor or payment status
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'sponsorName',
+                             'dedicationNote',
+                             'paidAmount',
+                             'paymentStatus',
+                             'notes',
+                             'updatedAt'
+                           ]) ||
+                           // Action 2: Full prize record edit by organizer
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'serialNo',
+                             'category',
+                             'sportName',
+                             'prizeAmount',
+                             'sponsorName',
+                             'dedicationNote',
+                             'paidAmount',
+                             'paymentStatus',
+                             'notes',
+                             'sortOrder',
+                             'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isValidId(prizeId) && isOwner(userId);
+      }
+    }
+  }
+}

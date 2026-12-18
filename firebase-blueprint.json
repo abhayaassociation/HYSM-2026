@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "OrganizerProfile": {
+      "title": "OrganizerProfile",
+      "description": "Tracks organizer account metadata and initial 2026 Mahotsav prize list seeding state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Organizer display name (0-100 chars)."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Whether the official 83 Halba Yuva Shakti Mahotsav 2026 prize entries have been seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "seeded", "createdAt", "updatedAt"]
+    },
+    "PrizeEntry": {
+      "title": "PrizeEntry",
+      "description": "Represents a single sports or cultural competition prize slot for Halba Yuva Shakti Mahotsav 2026, including sponsor, memory dedication, and payment tracking.",
+      "type": "object",
+      "properties": {
+        "serialNo": {
+          "type": "integer",
+          "description": "Display serial number within the category (0-500)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FIRST", "SECOND", "THIRD", "HALF_MARATHON"],
+          "description": "Prize placement category."
+        },
+        "sportName": {
+          "type": "string",
+          "description": "Name of the sport or cultural event in Hindi (1-120 chars)."
+        },
+        "prizeAmount": {
+          "type": "integer",
+          "description": "Prize amount in INR (0-10000000)."
+        },
+        "sponsorName": {
+          "type": "string",
+          "description": "Name of the prize donor/sponsor; empty string when vacant (0-160 chars)."
+        },
+        "dedicationNote": {
+          "type": "string",
+          "description": "In-memory-of or on-behalf-of dedication text (0-240 chars)."
+        },
+        "paidAmount": {
+          "type": "integer",
+          "description": "Cash amount already received in INR (0-10000000)."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["VACANT", "PENDING", "CONFIRMED", "PAID", "PARTIAL"],
+          "description": "Current sponsorship and payment status."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional organizer notes such as phone number or village (0-300 chars)."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Official sheet ordering index (0-10000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "serialNo",
+        "category",
+        "sportName",
+        "prizeAmount",
+        "sponsorName",
+        "dedicationNote",
+        "paidAmount",
+        "paymentStatus",
+        "notes",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/OrganizerProfile" },
+      "description": "Per-user organizer profile and initial dataset seeding flag."
+    },
+    "/users/{userId}/prizes/{prizeId}": {
+      "schema": { "$ref": "#/entities/PrizeEntry" },
+      "description": "Per-user collection of Halba Yuva Shakti Mahotsav 2026 sports prize entries."
+    }
+  }
+}
